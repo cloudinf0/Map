@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>上海市养老与健身设施地图</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; width: 100%; font-family: "Microsoft YaHei", sans-serif; }
+    #map { height: 100%; width: 100%; }
+    
+    /* 筛选控件面板 */
+    .filter-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      left: auto;
+      z-index: 1000;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      min-width: 220px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    .filter-panel h4 {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      color: #333;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+    }
+    .filter-item {
+      display: flex;
+      align-items: center;
+      margin: 8px 0;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-item:hover {
+      opacity: 0.8;
+    }
+    .filter-item input[type="checkbox"] {
+      margin-right: 8px;
+      cursor: pointer;
+      width: 16px;
+      height: 16px;
+    }
+    .filter-item label {
+      cursor: pointer;
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+    .filter-icon {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 6px;
+      display: inline-block;
+    }
+    .filter-icon.nursing {
+      background: #ff4444;
+    }
+    .filter-icon.fitness {
+      background: #52c41a;
+    }
+    .filter-icon.canteen {
+      background: #ffc107;
+    }
+    .filter-actions {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #eee;
+      display: flex;
+      gap: 8px;
+    }
+    .filter-actions button {
+      flex: 1;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .btn-select-all {
+      background: #3385ff;
+      color: white;
+    }
+    .btn-select-all:hover {
+      background: #2a6fd6;
+    }
+    .btn-clear {
+      background: #f0f0f0;
+      color: #666;
+    }
+    .btn-clear:hover {
+      background: #e0e0e0;
+    }
+    
+    /* 统计信息 */
+    .stats {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #999;
+      text-align: center;
+    }
+    
+    /* 自定义信息窗口样式 */
+    .info-window {
+      padding: 8px;
+      min-width: 220px;
+    }
+    .info-window h3 {
+      margin: 0 0 8px 0;
+      color: #333;
+      font-size: 15px;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 6px;
+    }
+    .info-window .location-text {
+      color: #666;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .info-window .type-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      margin-top: 6px;
+      color: white;
+    }
+    .type-tag.nursing {
+      background: #ff4444;
+    }
+    .type-tag.fitness {
+      background: #52c41a;
+    }
+    .type-tag.canteen {
+      background: #ffc107;
+      color: #333;
+    }
+    
+    /* 详情弹窗 - 屏幕下方 */
+    .detail-modal {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 75%;
+      height: 25vh;
+      background: white;
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      z-index: 2000;
+      padding: 25px;
+      overflow-y: auto;
+    }
+    .detail-modal.active {
+      display: block;
+    }
+    .detail-modal .close-btn {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      background: #f0f0f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .detail-modal .close-btn:hover {
+      background: #e0e0e0;
+    }
+    .detail-modal h2 {
+      margin: 0 0 15px 0;
+      color: #333;
+      font-size: 20px;
+      padding-right: 40px;
+    }
+    .detail-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .detail-section h4 {
+      font-size: 14px;
+      margin: 0 0 8px 0;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #eee;
+    }
+    .detail-section h4.nursing {
+      color: #ff4444;
+    }
+    .detail-section h4.fitness {
+      color: #52c41a;
+    }
+    .detail-section h4.canteen {
+      color: #ffc107;
+    }
+    .detail-section p {
+      color: #666;
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 0;
+    }
+    .detail-section .label {
+      color: #999;
+      font-size: 12px;
+      display: inline-block;
+      margin-right: 5px;
+    }
+    
+    /* 遮罩层 */
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.4);
+      z-index: 1500;
+    }
+    .overlay.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <!-- 地图容器 -->
+  <div id="map"></div>
+  
+  <!-- 筛选面板 -->
+  <div class="filter-panel">
+    <h4>📍 设施筛选</h4>
+    <div class="filter-item">
+      <input type="checkbox" id="filterNursing" checked onchange="updateMarkers()">
+      <label for="filterNursing">
+        <span class="filter-icon nursing"></span>
+        养老院（<span id="nursingCount">0</span>家）
+      </label>
+    </div>
+    <div class="filter-item">
+      <input type="checkbox" id="filterFitness" checked onchange="updateMarkers()">
+      <label for="filterFitness">
+        <span class="filter-icon fitness"></span>
+        健身地点（<span id="fitnessCount">0</span>处）
+      </label>
+    </div>
+    <div class="filter-item">
+      <input type="checkbox" id="filterCanteen" checked onchange="updateMarkers()">
+      <label for="filterCanteen">
+        <span class="filter-icon canteen"></span>
+        长者食堂（<span id="canteenCount">0</span>家）
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button class="btn-select-all" onclick="selectAll()">全选</button>
+      <button class="btn-clear" onclick="clearAll()">清空</button>
+    </div>
+    <div class="stats">
+      当前显示：<span id="currentCount">0</span> 个地点
+    </div>
+  </div>
+
+  <!-- 遮罩层 -->
+  <div class="overlay" onclick="closeDetail()"></div>
+  
+  <!-- 详情弹窗 -->
+  <div class="detail-modal" id="detailModal">
+    <button class="close-btn" onclick="closeDetail()">×</button>
+    <h2 id="modalTitle">地点名称</h2>
+    <div class="detail-content" id="modalContent">
+      <!-- 动态内容 -->
+    </div>
+  </div>
+
+  <!-- 百度地图 API -->
+  <script src="https://api.map.baidu.com/api?v=3.0&ak=wteF5iszMdIpDBZRdfN9R0djOT6nKYJW"></script>
+  
+  <script>
+    // ===== 养老院数据 =====
+    const NURSING_HOMES = [
+      {
+        name: '泰康之家·申园',
+        point: [121.2265, 31.0578],
+        address: '上海市松江区人民北路和辰花路交叉口往西200米',
+        overview: '泰康之家华东区首个项目，位于佘山脚下，毗邻广富林遗址和松江大学城。社区占地面积9万平方米，建筑面积约22万平方米，可容纳逾2100户居民。',
+        facilities: '独立生活区、协助护理区、持续照料退休社区(CCRC)、康复中心、健身房、游泳池、图书馆、餐厅、活动室、医疗保健站、24小时安保系统、紧急呼叫系统、无障碍设施全覆盖。',
+        staff: '专业护理团队、康复师、医生、护士、营养师、心理咨询师、社工、活动组织者、24小时值班人员。医护比1:4，护理人员持证上岗率100%。',
+        beds: '2100张',
+        price: '11600元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '泰康之家·锦绣府',
+        point: [121.5224, 31.2086],
+        address: '上海市浦东新区东环龙路299号',
+        overview: '泰康保险集团旗下首个城市型高品质养老社区，位于浦东内环内，临近陆家嘴CBD和仁济医院。地上建筑面积约1.3万平米。',
+        facilities: '养老单元180个、康复中心、医务室、餐厅、活动室、阅览室、棋牌室、书画室、健身房、美容美发室、便利店、洗衣房、紧急呼叫系统、智能安防系统。',
+        staff: '全科医生、护士、康复师、护理员、营养师、心理咨询师、社工、生活管家。医护24小时值班，护理人员与老人比例1:3。',
+        beds: '180张',
+        price: '8000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '亲和源·迎丰老年公寓',
+        point: [121.6023, 31.1524],
+        address: '上海市浦东新区秀沿路1670弄6号迎丰大厦',
+        overview: '全国首家会员制养老机构，亲和源2.0版本。将专业化高端护理与"和、敬、养、乐"家文化融为一体。',
+        facilities: '独立生活公寓、护理专区、康复中心、餐厅、咖啡厅、书画室、棋牌室、健身房、游泳池、SPA中心、美容美发、便利店、洗衣房、智能门禁系统、紧急呼叫系统。',
+        staff: '专业医护团队、康复师、护士、护理员、营养师、心理咨询师、社工、生活秘书。提供"一人一策"个性化护理，医护24小时驻院。',
+        beds: '309张',
+        price: '8800元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '信养之家·浦东锦绣养老院',
+        point: [121.5089, 31.1856],
+        address: '上海市浦东新区北艾路1481-1485号',
+        overview: '中信集团旗下中信养老品牌，创建于2021年。建筑面积10500平米，为民生谋福利的责任央企项目。专注失能失智照护。',
+        facilities: '养老床位176张（认知症单元16床）、康复训练室、活动室、餐厅、医务室、护理站、无障碍设施、防滑地面、扶手系统、紧急呼叫装置、监控系统。',
+        staff: '专业护士、护理员、康复师、医生、社工、营养师。认知症专业照护团队，医护24小时值班，护理人员与老人比例1:2.5。',
+        beds: '176张',
+        price: '9800元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海云栖兰亭养老社区',
+        point: [121.6789, 31.0456],
+        address: '上海市浦东新区宣中路298号',
+        overview: '东久企业发展（上海）有限公司投资开发，文化+健康主题的专业化高端老年养老社区。结合优越区位，引入优秀养老产业服务团队。',
+        facilities: '养老床位600张、康复中心、中医馆、餐厅、图书馆、书画室、棋牌室、健身房、游泳池、SPA、美容美发、超市、银行、邮局、智能安防系统、紧急救援系统。',
+        staff: '全科医生、中医师、护士、康复师、护理员、营养师、心理咨询师、社工、生活管家、24小时安保。医护比1:5。',
+        beds: '600张',
+        price: '8000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海凯健·华鹏苑',
+        point: [121.5023, 31.1823],
+        address: '上海浦东新区华鹏路96号',
+        overview: '位于中华艺术宫与大华北公园之间，坐拥文化熏陶与天然氧吧。独栋U型楼保证良好采光，环抱私家内花园、U型小跑道。',
+        facilities: 'VIP套房、标准间、康复中心、医务室、餐厅、活动室、图书馆、棋牌室、健身房、美容美发室、私家花园、U型跑道、紧急呼叫系统、无障碍设施。',
+        staff: '三甲医院背景的医生、护士、康复师；五星级酒店经验的厨师；资深心理咨询师、社工、营养师。多专业合作团队，提供24小时专业照护服务。',
+        beds: '78张',
+        price: '8000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海欧葆庭顾村国际颐养中心',
+        point: [121.4089, 31.3456],
+        address: '上海宝山区沪太路4858号',
+        overview: '位于宝山顾村公园旁，占地约2万平方米，按照LEED绿色建筑金级标准打造。红墙白窗风格典雅，户外花园芳草如茵。',
+        facilities: '房间200多个、床位近400张（单人间、双人间、VIP套间）、餐厅、咖啡厅、书画室、KTV、电影院、医务室、康复室、水疗区、数字化康复设备、户外花园、LEED绿色建筑。',
+        staff: '法资专业管理团队、全科医生、护士、康复师、护理员、营养师、心理咨询师、社工、活动策划师、24小时护理人员。国际化服务标准，医护比1:3。',
+        beds: '400张',
+        price: '10000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '星堡中环养老社区',
+        point: [121.4123, 31.3123],
+        address: '上海市宝山区环镇南路858弄5号楼',
+        overview: '复星康养旗下，2013年开业，上海首个CCRC社区。总面积18,000平方米，运营团队源自30年美国养老经验。',
+        facilities: '独立居住房间189个、协助护理床位30个、康复中心、医务室、餐厅、咖啡厅、图书馆、棋牌室、健身房、游泳池、美容美发、便利店、紧急呼叫系统、智能监护系统。',
+        staff: '具有美国养老经验的管理团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、24小时值班人员。97%超高入住率。',
+        beds: '300张',
+        price: '11840元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '澳朵花园·逸浦荟养老社区',
+        point: [121.0567, 31.1023],
+        address: '上海市青浦区朱家角镇淀山湖大道3388弄',
+        overview: '联实Lendlease在华首个养生享老旗舰项目，位于青浦朱家角，临近淀山湖。占地面积约85,000㎡，20栋5-6层低密度颐养社区。',
+        facilities: '精装公寓800余套、可容纳1300名长者、康复中心、医务室、餐厅、咖啡厅、图书馆、书画室、棋牌室、健身房、游泳池、SPA、美容美发、超市、银行、智能安防系统。',
+        staff: '澳资专业管理团队、全科医生、护士、康复师、护理员、营养师、心理咨询师、社工、生活管家、24小时安保。国际化服务标准。',
+        beds: '1300张',
+        price: '7600元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海盈康护理院',
+        point: [121.1234, 31.1567],
+        address: '上海市青浦区大盈路488号',
+        overview: '上海申康医院发展中心组建的非营利性社会专业护理养老机构，2010年投入运营。位于淀山湖畔，占地50亩，建筑面积23000平方米。',
+        facilities: '护理床位750张、养老床位300张、两人房/三人房/四人房/六人房（均带独立卫生间）、康复中心、医务室、餐厅、活动室、花园、亭台楼阁、医疗设备齐全、康复治疗设备。',
+        staff: '专业医疗团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、24小时值班人员。较强的医疗团队，专注老年病康复治疗和长期护理。',
+        beds: '1050张',
+        price: '4300元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海青浦区白鹤养护院',
+        point: [121.1456, 31.2345],
+        address: '上海市青浦区程鹤路399号',
+        overview: '青浦区白鹤镇政府委托上海盈康团队管理，2019年成立。总用地面积10932.2平方米，总建筑面积15305.08平方米。引入物联网技术。',
+        facilities: '床位260张、内科、康复医学科、中医科、临终关怀科、医学影像科、医学检验科、康复室、活动室、餐厅、医务室、物联网设备管理系统、实时报警系统、防走失系统。',
+        staff: '全科医生、中医师、康复师、护士、护理员、营养师、心理咨询师、社工、物联网技术专员。提供"一人一策"个性化护理服务，24小时医疗监护。',
+        beds: '260张',
+        price: '3500元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '椿萱茂·虹湾长者社区',
+        point: [121.3234, 31.2789],
+        address: '上海市嘉定区黄家花园路128弄1号',
+        overview: '远洋·椿萱茂落地上海首个项目，2017年12月开业。建筑面积2.4万平方，约393个床位。是远洋·椿萱茂走出北京、布局全国八大城市群的第一个战略性项目。',
+        facilities: '床位393张、独立生活区、协助护理区、康复中心、医务室、餐厅、咖啡厅、图书馆、书画室、棋牌室、健身房、游泳池、美容美发、便利店、紧急呼叫系统、智能监护系统。',
+        staff: '专业医护团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、活动策划师、24小时值班人员。引入国际先进养老理念。',
+        beds: '393张',
+        price: '5900元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海宜川养老院',
+        point: [121.4456, 31.2567],
+        address: '上海市普陀区远景路69号',
+        overview: '普陀区人民政府投资一亿余元建设，公建民营模式运营。占地面积5900余平方米，建筑面积13954平方米。位于普陀区核心地段，交通便利。',
+        facilities: '床位459张、2人间/3人间/4人间/5人间、康复中心、医务室、餐厅、活动室、图书馆、棋牌室、健身房、美容美发室、便利店、无障碍设施、紧急呼叫系统、监控系统。',
+        staff: '专业医护团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、24小时值班人员。公建民营模式，政府监管，专业服务。',
+        beds: '459张',
+        price: '6999元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海市西郊协和颐养院',
+        point: [121.3890, 31.2234],
+        address: '上海市长宁区协和路295号',
+        overview: '人寿堂养老集团连锁运营，占地面积14987平方米，总建筑面积33405平方米。是目前市区规模最大、设施最好、服务最专业的养老院之一。',
+        facilities: '核定床位825张、养老床位、医疗护理床位、康复中心、医务室、餐厅、咖啡厅、图书馆、书画室、棋牌室、健身房、游泳池、SPA、美容美发、超市、教学培训中心、科研中心。',
+        staff: '专业医护团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、科研人员、培训师、24小时值班人员。集养老、医疗、康复、护理、餐饮、教培、科研为一体。',
+        beds: '825张',
+        price: '5000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '上海爱以德浦岸护理院',
+        point: [121.4890, 31.2345],
+        address: '上海黄浦区广东路525号',
+        overview: '位于黄浦区繁华商业区，同浦东陆家嘴金融中心隔江相望。四条轨道交通可达，周边三甲医院群集。总建筑面积近26000平方米。',
+        facilities: '养老床位412张、医疗护理床位499张、2-6层养老居住区、8-20层护理院区、康复中心、诊疗室、餐厅、活动室、图书馆、棋牌室、健身房、美容美发室、便利店、紧急呼叫系统。',
+        staff: '专业医疗团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、24小时值班人员。医养结合模式，提供长期医疗护理和疾病康复服务。',
+        beds: '911张',
+        price: '8000元/月起',
+        type: 'nursing'
+      },
+      {
+        name: '朗诗常青藤·上海学府路站',
+        point: [121.3234, 30.7567],
+        address: '上海市金山区学府路1581号',
+        overview: '朗诗常青藤在上海的标杆养老机构，位于金山区，周边医疗、购物、休闲、交通便利。以休闲养老、康复理疗和失智照护三大主题为一体。',
+        facilities: '床位180张、中央空调、新风系统、朗绿空气检测仪、紧急呼叫系统、康复器械区、护士站、诊疗室、棋牌室、书画室、书吧、餐厅、卡拉ok室、茶艺室、户外活动区。',
+        staff: '专业护理团队、医生、护士、康复师、护理员、营养师、心理咨询师、社工、失智照护专员、24小时值班人员。专注失智照护，提供个性化康复方案。',
+        beds: '180张',
+        price: '5000元/月起',
+        type: 'nursing'
+      }
+    ];
+
+    // ===== 健身点数据（完全免费或长者优惠） =====
+    const FITNESS_POINTS = [
+      {
+        name: '永丰街道古乐苑市民益智健身点',
+        point: [121.2265, 31.0345],
+        address: '上海市松江区永丰街道古乐苑小区内',
+        location: '松江区永丰街道古乐苑小区公共绿地',
+        overview: '松江区永丰街道古乐苑市民益智健身点是上海市体育局建设的公益性社区健身设施，位于古乐苑小区公共绿地内，面向所有市民免费开放。',
+        facilities: '户外健身器材：太极推手器、腰背按摩器、腿部按摩器、上肢牵引器、扭腰器、漫步机、椭圆机、棋盘桌等益智健身设施，适合各年龄段居民使用。',
+        price: '完全免费，24小时开放',
+        type: 'fitness'
+      },
+      {
+        name: '古城公园市民益智健身苑点',
+        point: [121.4856, 31.2345],
+        address: '上海市黄浦区人民路333号古城公园内',
+        location: '黄浦区古城公园东北角健身区域',
+        overview: '黄浦区古城公园市民益智健身苑点位于古城公园内，是上海市社区体育设施建设的示范项目，完全免费开放，服务周边社区居民。',
+        facilities: '户外益智健身器械：健身路径、力量训练器、柔韧性训练器、平衡训练器、儿童游乐设施、老年康复器材等，配备使用说明牌和安全警示标识。',
+        price: '完全免费，公园开放时间内使用',
+        type: 'fitness'
+      },
+      {
+        name: '联建新村市民健身苑点',
+        point: [121.4023, 31.2234],
+        address: '上海市长宁区联建新村小区内',
+        location: '长宁区联建新村社区公共活动区域',
+        overview: '长宁区联建新村市民健身苑点是社区公共体育设施，位于联建新村小区内，为居民提供便利的健身服务，全天免费开放。',
+        facilities: '标准健身路径：漫步机、扭腰器、腰背按摩器、上肢牵引器、太极推手器、棋牌桌等，地面铺设防滑塑胶，周边设有休息座椅。',
+        price: '完全免费，24小时开放',
+        type: 'fitness'
+      },
+      {
+        name: '泗塘二村市民健身苑点',
+        point: [121.4456, 31.3234],
+        address: '上海市宝山区泗塘二村小区内',
+        location: '宝山区泗塘二村社区中心绿地',
+        overview: '宝山区泗塘二村市民健身苑点是社区配套的公益性健身设施，位于泗塘二村小区中心绿地，服务社区全体居民，免费开放。',
+        facilities: '户外健身器材：漫步机系列、力量训练器、柔韧性训练器、太极推手器、腰背按摩器、棋牌桌等，适合老年人和儿童使用。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '祥和公园市民益智健身苑点',
+        point: [121.3956, 31.2567],
+        address: '上海市普陀区祥和公园内',
+        location: '普陀区祥和公园健身活动区',
+        overview: '普陀区祥和公园市民益智健身苑点位于祥和公园内，是上海市社区体育设施建设的组成部分，面向市民免费开放。',
+        facilities: '益智健身设施：健身路径、力量训练器材、平衡训练器材、儿童游乐设施、康复训练器材等，配备完善的标识系统。',
+        price: '完全免费，公园开放时间内使用',
+        type: 'fitness'
+      },
+      {
+        name: '沪太支路公共运动场',
+        point: [121.4356, 31.2934],
+        address: '上海市静安区沪太支路附近',
+        location: '静安区沪太支路公共绿地',
+        overview: '原闸北区沪太支路公共运动场，现为静安区社区公共体育设施，提供户外运动空间，完全免费开放。',
+        facilities: '公共运动场：篮球场、健身路径、户外健身器材、活动广场等，适合开展各类群众性体育活动。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '中兴绿地社区公共运动场',
+        point: [121.4756, 31.2534],
+        address: '上海市静安区中兴路附近中兴绿地',
+        location: '静安区中兴绿地公共活动区',
+        overview: '原闸北区中兴绿地社区公共运动场，现为静安区社区公共体育设施，提供户外运动空间，免费开放。',
+        facilities: '社区公共运动场：健身步道、户外健身器材、活动广场、休闲座椅等，服务周边社区居民。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '小东门社区公共运动场',
+        point: [121.5056, 31.2234],
+        address: '上海市黄浦区小东门街道',
+        location: '黄浦区小东门街道社区活动场地',
+        overview: '黄浦区小东门社区公共运动场是社区公共体育设施，提供户外运动空间，面向市民免费开放。',
+        facilities: '社区公共运动场：篮球场、健身路径、户外健身器材、活动广场等，配备休息区和遮阳设施。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '巨成绿地公共运动场',
+        point: [121.5156, 31.2134],
+        address: '上海市黄浦区巨成绿地内',
+        location: '黄浦区巨成绿地公共活动区',
+        overview: '黄浦区巨成绿地公共运动场位于巨成绿地内，是社区公共体育设施，提供户外运动空间，免费开放。',
+        facilities: '公共运动场：健身步道、户外健身器材、活动广场、休闲座椅等，适合开展各类群众性体育活动。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '长白社区公共运动场',
+        point: [121.5456, 31.2834],
+        address: '上海市杨浦区长白新村街道',
+        location: '杨浦区长白新村街道社区活动场地',
+        overview: '杨浦区长白社区公共运动场是社区公共体育设施，提供户外运动空间，面向市民免费开放。',
+        facilities: '社区公共运动场：篮球场、健身路径、户外健身器材、活动广场等，服务周边社区居民。',
+        price: '完全免费，全天开放',
+        type: 'fitness'
+      },
+      {
+        name: '殷行社区长者运动健康之家',
+        point: [121.5456, 31.3234],
+        address: '上海市杨浦区工农四村175号殷行社区运动健康中心1楼',
+        location: '杨浦区殷行街道工农四村175号',
+        overview: '全国首批社区运动健康中心，面向老年人提供优质价廉的健身服务。55岁以上长者使用助老体育消费券后仅需69元/月。',
+        facilities: '适老化健身器材：四肢联动训练卧式车、高低拉训练器、等速肌力训练器、平衡训练器、智慧体测设备等，配备专业健康指导。',
+        price: '99元/月，55岁以上用消费券后69元/月（长者优惠）',
+        type: 'fitness'
+      },
+      {
+        name: '市光新村长者运动健康之家',
+        point: [121.5556, 31.3134],
+        address: '上海市杨浦区市光一村106号1楼（市光新村综合为老服务中心内）',
+        location: '杨浦区市光新村综合为老服务中心',
+        overview: '位于市光新村综合为老服务中心内，为社区老年人提供适老化健身服务，长者优惠收费。',
+        facilities: '适老化健身设施：等速肌力训练器、平衡训练器、有氧训练器、智慧体测设备等，提供专业运动健康指导。',
+        price: '99元/月，55岁以上用消费券后69元/月（长者优惠）',
+        type: 'fitness'
+      },
+      {
+        name: '江浦社区长者运动健康之家',
+        point: [121.5256, 31.2634],
+        address: '上海市杨浦区辽源西路143号江浦社区市民健身中心3楼',
+        location: '杨浦区江浦路街道辽源西路143号',
+        overview: '位于江浦社区市民健身中心内，为老年人提供专业健身服务，长者优惠收费。',
+        facilities: '专业适老化器材：四肢联动训练器、等速肌力训练器、平衡训练器、体测设备等，配备社区健康师。',
+        price: '99元/月，55岁以上用消费券后69元/月（长者优惠）',
+        type: 'fitness'
+      },
+      {
+        name: '控江社区长者运动健康之家',
+        point: [121.5356, 31.2734],
+        address: '上海市杨浦区周家嘴路2865-2号控江社区运动健康中心内',
+        location: '杨浦区控江路街道周家嘴路2865-2号',
+        overview: '位于控江社区运动健康中心内，为社区老年人提供适老化健身服务，长者优惠收费。',
+        facilities: '适老化健身设施：等速肌力训练器、平衡训练器、有氧训练器、智慧体测设备等。',
+        price: '99元/月，55岁以上用消费券后69元/月（长者优惠）',
+        type: 'fitness'
+      },
+      {
+        name: '大桥社区长者运动健康之家',
+        point: [121.5456, 31.2534],
+        address: '上海市杨浦区宁国路399号碧桂园中心C栋同悦汇大桥市民中心3楼',
+        location: '杨浦区大桥街道宁国路399号',
+        overview: '位于大桥市民中心内，为社区老年人提供专业健身服务，长者优惠收费。',
+        facilities: '适老化健身器材：四肢联动训练器、等速肌力训练器、平衡训练器等，配备专业指导人员。',
+        price: '99元/月，55岁以上用消费券后69元/月（长者优惠）',
+        type: 'fitness'
+      }
+    ];
+
+    // ===== 长者食堂数据 =====
+    const CANTEENS = [
+      {
+        name: '源年社区长者食堂',
+        point: [121.4423, 31.2434],
+        address: '上海市普陀区东新路122号',
+        location: '普陀区长寿路街道东新路122号',
+        overview: '普陀区长寿路街道社区长者食堂，为社区老年人提供便捷、实惠的助餐服务。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、洗手池、消毒设备、保温设备。',
+        price: '60岁以上老人享受助餐补贴，具体以现场公示为准',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '凯旋片区社区长者食堂',
+        point: [121.4356, 31.2534],
+        address: '上海市普陀区中山北路2400弄10号',
+        location: '普陀区长寿路街道中山北路2400弄',
+        overview: '普陀区长寿路街道凯旋片区社区长者食堂，服务周边社区老年人。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '武宁片区社区长者食堂',
+        point: [121.4123, 31.2434],
+        address: '上海市普陀区曹杨路926号',
+        location: '普陀区曹杨新村街道曹杨路926号',
+        overview: '普陀区曹杨新村街道武宁片区社区长者食堂，为老年人提供优质助餐服务。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、消毒设备。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '宜川社区长者食堂',
+        point: [121.4456, 31.2634],
+        address: '上海市普陀区宜川一村5号',
+        location: '普陀区宜川路街道宜川一村5号',
+        overview: '普陀区宜川路街道社区长者食堂，服务宜川地区老年人。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、保温设备。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '章家巷社区长者食堂',
+        point: [121.4356, 31.2734],
+        address: '上海市普陀区延长西路526弄32号',
+        location: '普陀区甘泉路街道延长西路526弄',
+        overview: '普陀区甘泉路街道章家巷社区长者食堂，为周边老年人提供助餐服务。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：11:00-13:00',
+        type: 'canteen'
+      },
+      {
+        name: '高陵片区社区长者食堂',
+        point: [121.3923, 31.2634],
+        address: '上海市普陀区高陵路268号2楼',
+        location: '普陀区真如镇街道高陵路268号',
+        overview: '普陀区真如镇街道高陵片区社区长者食堂，服务真如地区老年人。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、消毒设备。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '新泾镇社区长者食堂',
+        point: [121.3823, 31.2134],
+        address: '上海市长宁区青溪路778号',
+        location: '长宁区新泾镇青溪路778号',
+        overview: '长宁区新泾镇社区长者食堂，2025年度上海市优秀社区长者食堂。每日提供40余种自选菜，馄饨、面条、汤包、盖浇饭等全天候供应。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能结算系统。',
+        price: '60岁以上老人享受优惠，具体以现场公示为准',
+        hours: '周一至周日 6:00-20:00',
+        type: 'canteen'
+      },
+      {
+        name: '北新泾街道综合为老服务中心社区长者食堂',
+        point: [121.3723, 31.2234],
+        address: '上海市长宁区北渔路84号1楼',
+        location: '长宁区北新泾街道北渔路84号',
+        overview: '长宁区北新泾街道综合为老服务中心社区长者食堂，2025年度上海市优秀社区长者食堂。60岁以上老人使用社保卡绑定云闪付可享受6折优惠，每餐低至6.6元。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能结算系统。',
+        price: '60岁以上6折（需社保卡绑定云闪付），每餐低至6.6元',
+        hours: '周一至周五 11:00-12:00、17:00-18:00',
+        type: 'canteen'
+      },
+      {
+        name: '新华路街道综合为老服务中心社区长者食堂',
+        point: [121.4023, 31.2034],
+        address: '上海市长宁区番禺路222弄50支弄6号',
+        location: '长宁区新华路街道番禺路222弄',
+        overview: '长宁区新华路街道综合为老服务中心社区长者食堂，2025年度上海市优秀社区长者食堂。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受助餐补贴',
+        hours: '午餐：10:30-12:00',
+        type: 'canteen'
+      },
+      {
+        name: '仙霞社区长者食堂',
+        point: [121.3923, 31.2034],
+        address: '上海市长宁区茅台路632号',
+        location: '长宁区仙霞新村街道茅台路632号',
+        overview: '长宁区仙霞新村街道仙霞社区长者食堂，2025年度上海市优秀社区长者食堂。长宁区首个挂牌"双拥食堂"，现役军人、退役军人终身8.1折优惠。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能结算系统。',
+        price: '60岁以上老人享受优惠，现役/退役军人8.1折',
+        hours: '周一至周日 7:00-19:00',
+        type: 'canteen'
+      },
+      {
+        name: '康乐党群服务中心社区长者食堂',
+        point: [121.4123, 31.1634],
+        address: '上海市徐汇区桂林东街243号',
+        location: '徐汇区康健新村街道桂林东街243号',
+        overview: '徐汇区康健新村街道康乐党群服务中心社区长者食堂，2025年度上海市优秀社区长者食堂。设立康健街道首家"阳光之家学员社会实践基地"。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能结算系统。',
+        price: '60岁以上老人享受优惠',
+        hours: '早餐：06:30-08:30，午餐：10:30-13:30，晚餐：16:30-19:30',
+        type: 'canteen'
+      },
+      {
+        name: '新里137社区长者食堂',
+        point: [121.4423, 31.2034],
+        address: '上海市徐汇区天平路137号',
+        location: '徐汇区天平路街道天平路137号',
+        overview: '徐汇区天平路街道新里137社区长者食堂，2025年度上海市优秀社区长者食堂。菜品丰富，覆盖全需求，针对老年人、"三高体质"等群体准备专属菜品。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受优惠',
+        hours: '早餐：06:30-09:30，午餐：10:00-14:00，晚餐：16:30-20:00',
+        type: 'canteen'
+      },
+      {
+        name: '田东社区食堂',
+        point: [121.4223, 31.1734],
+        address: '上海市徐汇区田林东路588号',
+        location: '徐汇区田林街道田林东路588号',
+        overview: '徐汇区田林街道田东社区食堂，2025年度上海市优秀社区长者食堂。采取"政府搭台建设+企业运营管理"方式，每日提供20余种自选菜。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能结算系统。',
+        price: '60-69岁9折，70岁以上及特殊群体85折，退役军人81折',
+        hours: '周一至周日 早餐：6:30-9:30，午餐：10:30-13:45，晚餐：16:00-20:45',
+        type: 'canteen'
+      },
+      {
+        name: '滨江水岸社区长者食堂',
+        point: [121.4623, 31.1734],
+        address: '上海市徐汇区云锦路181号',
+        location: '徐汇区龙华街道云锦路181号',
+        overview: '徐汇区龙华街道滨江水岸社区长者食堂，2025年度上海市优秀社区长者食堂。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受优惠',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:00',
+        type: 'canteen'
+      },
+      {
+        name: '嘉兴路街道第五市民驿站社区长者食堂',
+        point: [121.4823, 31.2634],
+        address: '上海市虹口区香烟桥路87号',
+        location: '虹口区嘉兴路街道香烟桥路87号',
+        overview: '虹口区嘉兴路街道第五市民驿站社区长者食堂，提供早中晚三餐，以老本帮口味为主。配备智能"炒菜机器人"，平均3-4分钟出一道菜。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、智能炒菜机器人、感应式筷子机、取勺器。',
+        price: '65岁以上老人中餐、晚餐九折优惠',
+        hours: '早餐：6:30-9:00，午餐：10:45-13:00，晚餐：16:30-18:30',
+        type: 'canteen'
+      },
+      {
+        name: '广中路街道花园社区长者食堂',
+        point: [121.4723, 31.2734],
+        address: '上海市虹口区曲阳路610弄13号1楼',
+        location: '虹口区广中路街道曲阳路610弄',
+        overview: '虹口区广中路街道花园社区长者食堂，以老上海怀旧风格装修，聘请曾在杨子江大酒店任职的上海人主厨，提供松鼠鲈鱼、上海走油肉、油爆虾等特色菜肴。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅、怀旧风格装修。',
+        price: '60岁以上老人享受优惠',
+        hours: '早餐：6:30-9:00，午餐：10:30-13:00，晚餐：16:30-19:00',
+        type: 'canteen'
+      },
+      {
+        name: '沪东柳埠路社区长者食堂',
+        point: [121.5523, 31.2834],
+        address: '上海市浦东新区柳埠路138号',
+        location: '浦东新区沪东新村街道柳埠路138号',
+        overview: '浦东新区沪东新村街道柳埠路社区长者食堂，2025年度上海市优秀社区长者食堂。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受优惠',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:00',
+        type: 'canteen'
+      },
+      {
+        name: '合庆镇社区长者食堂',
+        point: [121.6823, 31.2234],
+        address: '上海市浦东新区前哨路88号',
+        location: '浦东新区合庆镇前哨路88号',
+        overview: '浦东新区合庆镇社区长者食堂，2025年度上海市优秀社区长者食堂。',
+        facilities: '餐厅、厨房、就餐区、无障碍设施、适老化桌椅。',
+        price: '60岁以上老人享受优惠',
+        hours: '午餐：10:30-13:00，晚餐：16:30-19:00',
+        type: 'canteen'
+      }
+    ];
+
+    let map;
+    let nursingMarkers = [];
+    let fitnessMarkers = [];
+    let canteenMarkers = [];
+
+    // 初始化地图
+    function initMap() {
+      map = new BMap.Map("map");
+      const center = new BMap.Point(121.473667, 31.230372);
+      map.centerAndZoom(center, 11);
+      
+      map.addControl(new BMap.NavigationControl());
+      map.addControl(new BMap.ScaleControl());
+      map.addControl(new BMap.OverviewMapControl());
+      map.enableScrollWheelZoom(true);
+      
+      // 养老院图标
+      const nursingIcon = new BMap.Icon(
+        'https://api.map.baidu.com/img/markers.png',
+        new BMap.Size(23, 25),
+        {
+          anchor: new BMap.Size(10, 25),
+          imageOffset: new BMap.Size(0, 0)
+        }
+      );
+      
+      // 健身点图标
+      const fitnessIcon = new BMap.Icon(
+        'https://api.map.baidu.com/img/markers.png',
+        new BMap.Size(23, 25),
+        {
+          anchor: new BMap.Size(10, 25),
+          imageOffset: new BMap.Size(0, -25)
+        }
+      );
+      
+      // 长者食堂图标
+      const canteenIcon = new BMap.Icon(
+        'https://api.map.baidu.com/img/markers.png',
+        new BMap.Size(23, 25),
+        {
+          anchor: new BMap.Size(10, 25),
+          imageOffset: new BMap.Size(0, -50)
+        }
+      );
+      
+      // 创建养老院标记
+      NURSING_HOMES.forEach((home, index) => {
+        const pt = new BMap.Point(home.point[0], home.point[1]);
+        const marker = new BMap.Marker(pt, { icon: nursingIcon });
+        marker.dataType = 'nursing';
+        marker.dataIndex = index;
+        map.addOverlay(marker);
+        nursingMarkers.push(marker);
+        
+        const infoContent = `
+          <div class="info-window">
+            <h3>${home.name}</h3>
+            <p class="location-text">${home.address}</p>
+            <span class="type-tag nursing">养老院</span>
+          </div>
+        `;
+        const infoWindow = new BMap.InfoWindow(infoContent, {
+          width: 250,
+          height: 100,
+          enableMessage: false
+        });
+        
+        // 鼠标悬停显示信息窗口
+        marker.addEventListener("mouseover", function() {
+          map.openInfoWindow(infoWindow, pt);
+        });
+        
+        // 鼠标移出关闭信息窗口
+        marker.addEventListener("mouseout", function() {
+          map.closeInfoWindow();
+        });
+        
+        // 点击显示详情弹窗
+        marker.addEventListener("click", function() {
+          showDetail('nursing', index);
+        });
+      });
+
+      
+      // 创建健身点标记
+      FITNESS_POINTS.forEach((point, index) => {
+        const pt = new BMap.Point(point.point[0], point.point[1]);
+        const marker = new BMap.Marker(pt, { icon: fitnessIcon });
+        marker.dataType = 'fitness';
+        marker.dataIndex = index;
+        map.addOverlay(marker);
+        fitnessMarkers.push(marker);
+        
+        const infoContent = `
+          <div class="info-window">
+            <h3>${point.name}</h3>
+            <p class="location-text">${point.location}</p>
+            <span class="type-tag fitness">健身地点</span>
+          </div>
+        `;
+        const infoWindow = new BMap.InfoWindow(infoContent, {
+          width: 250,
+          height: 100,
+          enableMessage: false
+        });
+        
+        // 鼠标悬停显示信息窗口
+        marker.addEventListener("mouseover", function() {
+          map.openInfoWindow(infoWindow, pt);
+        });
+        
+        // 鼠标移出关闭信息窗口
+        marker.addEventListener("mouseout", function() {
+          map.closeInfoWindow();
+        });
+        
+        // 点击显示详情弹窗
+        marker.addEventListener("click", function() {
+          showDetail('fitness', index);
+        });
+      });
+
+      
+      // 创建长者食堂标记
+      CANTEENS.forEach((canteen, index) => {
+        const pt = new BMap.Point(canteen.point[0], canteen.point[1]);
+        const marker = new BMap.Marker(pt, { icon: canteenIcon });
+        marker.dataType = 'canteen';
+        marker.dataIndex = index;
+        map.addOverlay(marker);
+        canteenMarkers.push(marker);
+        
+        const infoContent = `
+          <div class="info-window">
+            <h3>${canteen.name}</h3>
+            <p class="location-text">${canteen.location}</p>
+            <span class="type-tag canteen">长者食堂</span>
+          </div>
+        `;
+        const infoWindow = new BMap.InfoWindow(infoContent, {
+          width: 250,
+          height: 100,
+          enableMessage: false
+        });
+        
+        // 鼠标悬停显示信息窗口
+        marker.addEventListener("mouseover", function() {
+          map.openInfoWindow(infoWindow, pt);
+        });
+        
+        // 鼠标移出关闭信息窗口
+        marker.addEventListener("mouseout", function() {
+          map.closeInfoWindow();
+        });
+        
+        // 点击显示详情弹窗
+        marker.addEventListener("click", function() {
+          showDetail('canteen', index);
+        });
+      });
+
+      
+      // 更新统计
+      updateStats();
+      
+      // 调整视野显示所有标记
+      const allPoints = [
+        ...NURSING_HOMES.map(h => new BMap.Point(h.point[0], h.point[1])), 
+        ...FITNESS_POINTS.map(p => new BMap.Point(p.point[0], p.point[1])),
+        ...CANTEENS.map(c => new BMap.Point(c.point[0], c.point[1]))
+      ];
+      map.setViewport(allPoints);
+    }
+
+    // 更新标记显示状态
+    function updateMarkers() {
+      const showNursing = document.getElementById('filterNursing').checked;
+      const showFitness = document.getElementById('filterFitness').checked;
+      const showCanteen = document.getElementById('filterCanteen').checked;
+      
+      // 更新养老院标记
+      nursingMarkers.forEach(marker => {
+        if (showNursing) {
+          if (!map.getOverlays().includes(marker)) {
+            map.addOverlay(marker);
+          }
+        } else {
+          map.removeOverlay(marker);
+        }
+      });
+      
+      // 更新健身点标记
+      fitnessMarkers.forEach(marker => {
+        if (showFitness) {
+          if (!map.getOverlays().includes(marker)) {
+            map.addOverlay(marker);
+          }
+        } else {
+          map.removeOverlay(marker);
+        }
+      });
+      
+      // 更新长者食堂标记
+      canteenMarkers.forEach(marker => {
+        if (showCanteen) {
+          if (!map.getOverlays().includes(marker)) {
+            map.addOverlay(marker);
+          }
+        } else {
+          map.removeOverlay(marker);
+        }
+      });
+      
+      updateStats();
+    }
+
+    // 全选
+    function selectAll() {
+      document.getElementById('filterNursing').checked = true;
+      document.getElementById('filterFitness').checked = true;
+      document.getElementById('filterCanteen').checked = true;
+      updateMarkers();
+    }
+
+    // 清空
+    function clearAll() {
+      document.getElementById('filterNursing').checked = false;
+      document.getElementById('filterFitness').checked = false;
+      document.getElementById('filterCanteen').checked = false;
+      updateMarkers();
+    }
+
+    // 更新统计信息
+    function updateStats() {
+      const showNursing = document.getElementById('filterNursing').checked;
+      const showFitness = document.getElementById('filterFitness').checked;
+      const showCanteen = document.getElementById('filterCanteen').checked;
+      
+      const nursingCount = showNursing ? NURSING_HOMES.length : 0;
+      const fitnessCount = showFitness ? FITNESS_POINTS.length : 0;
+      const canteenCount = showCanteen ? CANTEENS.length : 0;
+      const currentCount = nursingCount + fitnessCount + canteenCount;
+      
+      document.getElementById('nursingCount').textContent = NURSING_HOMES.length;
+      document.getElementById('fitnessCount').textContent = FITNESS_POINTS.length;
+      document.getElementById('canteenCount').textContent = CANTEENS.length;
+      document.getElementById('currentCount').textContent = currentCount;
+    }
+
+    // 显示详情弹窗
+    function showDetail(type, index) {
+      let data;
+      let isNursing = false;
+      let isFitness = false;
+      let isCanteen = false;
+      
+      if (type === 'nursing') {
+        data = NURSING_HOMES[index];
+        isNursing = true;
+      } else if (type === 'fitness') {
+        data = FITNESS_POINTS[index];
+        isFitness = true;
+      } else {
+        data = CANTEENS[index];
+        isCanteen = true;
+      }
+      
+      document.getElementById('modalTitle').textContent = data.name;
+      
+      let contentHtml = '';
+      if (isNursing) {
+        contentHtml = `
+          <div class="detail-section">
+            <h4 class="nursing">📍 位置信息</h4>
+            <p><span class="label">地址：</span>${data.address}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="nursing">📝 概况</h4>
+            <p>${data.overview}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="nursing">🏢 设施配备</h4>
+            <p>${data.facilities}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="nursing">👨‍⚕️ 工作人员配备</h4>
+            <p>${data.staff}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="nursing">💰 收费情况</h4>
+            <p><span class="label">床位：</span>${data.beds}<br><span class="label">价格：</span>${data.price}</p>
+          </div>
+        `;
+      } else if (isFitness) {
+        contentHtml = `
+          <div class="detail-section">
+            <h4 class="fitness">📍 位置信息</h4>
+            <p><span class="label">地址：</span>${data.address}<br><span class="label">位置描述：</span>${data.location}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="fitness">📝 概况</h4>
+            <p>${data.overview}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="fitness">🏋️ 设施配备</h4>
+            <p>${data.facilities}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="fitness">💰 收费情况</h4>
+            <p style="color: ${data.price.includes('免费') ? '#52c41a' : '#3385ff'}; font-weight: bold;">${data.price}</p>
+          </div>
+        `;
+      } else {
+        contentHtml = `
+          <div class="detail-section">
+            <h4 class="canteen">📍 位置信息</h4>
+            <p><span class="label">地址：</span>${data.address}<br><span class="label">位置描述：</span>${data.location}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="canteen">📝 概况</h4>
+            <p>${data.overview}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="canteen">🏢 设施配备</h4>
+            <p>${data.facilities}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="canteen">⏰ 营业时间</h4>
+            <p>${data.hours}</p>
+          </div>
+          <div class="detail-section">
+            <h4 class="canteen">💰 收费情况</h4>
+            <p>${data.price}</p>
+          </div>
+        `;
+      }
+      
+      document.getElementById('modalContent').innerHTML = contentHtml;
+      document.getElementById('detailModal').classList.add('active');
+      document.querySelector('.overlay').classList.add('active');
+    }
+
+    // 关闭详情弹窗
+    function closeDetail() {
+      document.getElementById('detailModal').classList.remove('active');
+      document.querySelector('.overlay').classList.remove('active');
+    }
+
+    // 页面加载完成后初始化
+    window.onload = initMap;
+  </script>
+</body>
+</html>
