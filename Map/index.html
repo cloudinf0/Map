@@ -2,12 +2,24 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>上海市养老与健身设施地图</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { height: 100%; width: 100%; font-family: "Microsoft YaHei", sans-serif; }
-    #map { height: 100%; width: 100%; }
+    html, body { 
+      height: 100%; 
+      width: 100%; 
+      font-family: "Microsoft YaHei", sans-serif;
+      overflow: hidden; /* 防止滚动 */
+    }
+    #map { 
+      height: 100vh; /* 使用 vh 单位确保全屏 */
+      width: 100vw; 
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
     
     /* 筛选控件面板 */
     .filter-panel {
@@ -836,9 +848,18 @@
 
     // 初始化地图
     function initMap() {
-      map = new BMap.Map("map");
+      const mapContainer = document.getElementById('map');
+      mapContainer.style.height = window.innerHeight + 'px';
+      
+      map = new BMap.Map("map", { enableMapClick: true });
       const center = new BMap.Point(121.473667, 31.230372);
       map.centerAndZoom(center, 11);
+      
+      // 监听窗口大小变化，重新调整地图
+      window.addEventListener('resize', function() {
+        mapContainer.style.height = window.innerHeight + 'px';
+        map.checkResize();
+      });
       
       map.addControl(new BMap.NavigationControl());
       map.addControl(new BMap.ScaleControl());
